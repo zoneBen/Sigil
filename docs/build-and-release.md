@@ -127,6 +127,8 @@ macOS 需在 macOS 上构建，或在 GitHub Actions 的 macOS runner 上构建�
 4. `cargo test --workspace --all-targets`，并设置 `SIGIL_TEST_CORE_WASM` 跑端到端测试
 5. `cargo audit`（报告漏洞，不阻塞）
 
+默认在 Linux 与 Windows 上执行。macOS 测试为可选项：手动触发 CI 并勾选 `test_macos` 才会运行（原因与 Release 的 macOS runner 限制相同）。
+
 ### 3.2 Release 触发方式
 
 **方式一：推送 tag**

@@ -5,6 +5,12 @@ on:
     branches: ["**"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      test_macos:
+        description: "Also run macOS tests (requires macOS Actions minutes)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -53,13 +59,34 @@ jobs:
           cargo install cargo-audit --locked
           cargo audit
 
-  test-platforms:
-    name: Test ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-14]
-    runs-on: ${{ matrix.os }}
+  test-windows:
+    name: Test Windows
+    runs-on: windows-latest
+    env:
+      SIGIL_ALLOW_DEV_KEY: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build core wasm
+        run: cargo build -p sigil-core --target wasm32-unknown-unknown --release
+
+      - name: Test workspace
+        env:
+          SIGIL_TEST_CORE_WASM: ${{ github.workspace }}/target/wasm32-unknown-unknown/release/sigil_core.wasm
+        run: cargo test --workspace --all-targets
+
+  test-macos:
+    name: Test macOS
+    # macOS runners are optional: some accounts have no macOS Actions minutes.
+    if: ${{ inputs.test_macos == true }}
+    runs-on: macos-14
     env:
       SIGIL_ALLOW_DEV_KEY: "1"
     steps:
