@@ -76,6 +76,7 @@ Windows 下把 `./target/release/sigil-agent` 换成 `target\release\sigil-agent
 - [docs/state-and-quota.md](docs/state-and-quota.md) — 状态文件、配额、防回拨
 - [docs/hardware-binding.md](docs/hardware-binding.md) — 机器码与权重匹配
 - [docs/wasm-abi.md](docs/wasm-abi.md) — Wasm ABI 与宿主集成
+- [docs/integration-guide.md](docs/integration-guide.md) — Rust / Go / C 宿主接入指南
 - [docs/security-model.md](docs/security-model.md) — 威胁模型与已知限制
 - [docs/cli.md](docs/cli.md) — 命令行参考
 - [docs/testing.md](docs/testing.md) — 测试策略
@@ -89,6 +90,13 @@ Windows 下把 `./target/release/sigil-agent` 换成 `target\release\sigil-agent
 - 生产发布需配置仓库变量 `SIGIL_TRUSTED_PUBKEYS`，否则 `prepare` 任务会失败（仅手动勾选 `allow_dev_key` 可绕过演示）。
 
 产物包含 Linux（x64/x86/arm64/armv7）、Windows（x64/x86）的 `sigil-agent` / `sigil-issuer`、`sigil_core.wasm`、示例配置、文档与 `SHA256SUMS`。macOS 产物默认不构建（部分账号没有 macOS Actions 分钟），手动触发 Release 时勾选 `build_macos` 可一并构建。
+
+## 接入示例
+
+- [examples/rust-host](examples/rust-host/) — Rust 应用复用 `sigil-agent` 库
+- [examples/go-host](examples/go-host/) — Go 应用用 wazero 直接调用 Wasm ABI
+
+两者都可以直接对发布版 `sigil_core.wasm` 运行，详见 [examples/README.md](examples/README.md) 与 [docs/integration-guide.md](docs/integration-guide.md)。
 
 ## 开发
 

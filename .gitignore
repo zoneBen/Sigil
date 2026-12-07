@@ -23,3 +23,6 @@ Thumbs.db
 !examples/keys/dev-issuer.key
 *.pub
 !examples/keys/dev-issuer.pub
+
+# Go example build artifacts
+examples/go-host/sigil-example-go-host*

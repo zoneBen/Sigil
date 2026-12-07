@@ -1,5 +1,7 @@
 # Wasm ABI 与宿主集成
 
+> 可运行的 Rust / Go 示例：[examples/rust-host](../examples/rust-host/)、[examples/go-host](../examples/go-host/)；完整接入流程见 [integration-guide.md](integration-guide.md)。
+
 ## 1. 模块约束
 
 `sigil_core.wasm` 必须满足：

@@ -6,6 +6,7 @@ members = [
     "crates/sigil-core",
     "crates/sigil-issuer",
     "crates/sigil-agent",
+    "examples/rust-host",
 ]
 
 [workspace.package]

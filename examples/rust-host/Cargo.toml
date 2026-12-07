@@ -1,0 +1,15 @@
+[package]
+name = "sigil-example-rust-host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "sigil-host-example"
+path = "src/main.rs"
+
+[dependencies]
+sigil-agent = { path = "../../crates/sigil-agent" }
+clap.workspace = true
+serde_json.workspace = true
