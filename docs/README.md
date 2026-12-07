@@ -14,10 +14,10 @@ Sigil（印玺）是一套基于 **Rust + WebAssembly**、以 **国密算法（S
 | 6 | [wasm-abi.md](wasm-abi.md) | Wasm 导出函数、请求/响应协议、宿主集成方式 |
 | 7 | [integration-guide.md](integration-guide.md) | Rust / Go / C 宿主的完整接入流程与代码示例 |
 | 8 | [security-model.md](security-model.md) | 威胁模型、防护矩阵、已知限制与非目标 |
-| 8 | [cli.md](cli.md) | `sigil-issuer` 与 `sigil-agent` 命令参考 |
-| 9 | [testing.md](testing.md) | 测试策略、覆盖率要求、端到端验证 |
-| 10 | [build-and-release.md](build-and-release.md) | 本地构建、GitHub Actions 产物与发布流程 |
-| 11 | [roadmap.md](roadmap.md) | MVP 范围与后续演进 |
+| 9 | [cli.md](cli.md) | `sigil-issuer` 与 `sigil-agent` 命令参考 |
+| 10 | [testing.md](testing.md) | 测试策略、覆盖率要求、端到端验证 |
+| 11 | [build-and-release.md](build-and-release.md) | 本地构建、GitHub Actions 产物与发布流程 |
+| 12 | [roadmap.md](roadmap.md) | MVP 范围与后续演进 |
 
 ## 快速索引
 
