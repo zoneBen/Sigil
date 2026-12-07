@@ -104,40 +104,34 @@ jobs:
         include:
           - target: x86_64-unknown-linux-musl
             os: ubuntu-latest
-            cross: true
+            musl: true
             archive: tar.gz
             crt: false
-            macos_target: ""
           - target: i686-unknown-linux-musl
             os: ubuntu-latest
-            cross: true
+            musl: true
             archive: tar.gz
             crt: false
-            macos_target: ""
           - target: aarch64-unknown-linux-musl
             os: ubuntu-latest
-            cross: true
+            musl: true
             archive: tar.gz
             crt: false
-            macos_target: ""
           - target: armv7-unknown-linux-musleabihf
             os: ubuntu-latest
-            cross: true
+            musl: true
             archive: tar.gz
             crt: false
-            macos_target: ""
           - target: x86_64-pc-windows-msvc
             os: windows-latest
-            cross: false
+            musl: false
             archive: zip
             crt: true
-            macos_target: ""
           - target: i686-pc-windows-msvc
             os: windows-latest
-            cross: false
+            musl: false
             archive: zip
             crt: true
-            macos_target: ""
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -148,10 +142,6 @@ jobs:
           targets: ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2
-
-      - name: Install cross
-        if: ${{ matrix.cross }}
-        uses: taiki-e/install-action@cross
 
       - name: Download core wasm
         uses: actions/download-artifact@v4
@@ -164,16 +154,40 @@ jobs:
         env:
           SIGIL_CORE_SM3: ${{ needs.prepare.outputs.core_sm3 }}
         run: |
-          if [ "${{ matrix.crt }}" = "true" ]; then
-            export RUSTFLAGS="-C target-feature=+crt-static"
+          set -euo pipefail
+          TARGET="${{ matrix.target }}"
+          UP=$(printf '%s' "$TARGET" | tr '[:lower:]-' '[:upper:]_')
+
+          if [ "${{ matrix.musl }}" = "true" ]; then
+            # Rust ships a self-contained musl libc and rust-lld. This avoids
+            # Docker/cross and works for all four Linux targets.
+            HOST=$(rustc -vV | sed -n 's/^host: //p')
+            RUST_LLD="$(rustc --print sysroot)/lib/rustlib/${HOST}/bin/rust-lld"
+            if [ ! -x "$RUST_LLD" ]; then
+              RUST_LLD="$(command -v rust-lld || true)"
+            fi
+            if [ -z "$RUST_LLD" ] || [ ! -x "$RUST_LLD" ]; then
+              echo "::error::rust-lld not found"
+              exit 1
+            fi
+            export "CARGO_TARGET_${UP}_LINKER=$RUST_LLD"
+            EXTRA=""
+            if [ "$TARGET" = "x86_64-unknown-linux-musl" ]; then
+              # Avoid static-pie so CentOS 7's older kernel loads a plain ELF.
+              EXTRA=" -C relocation-model=static"
+            fi
+            export "CARGO_TARGET_${UP}_RUSTFLAGS=-C link-self-contained=yes${EXTRA}"
+          elif [ "${{ matrix.crt }}" = "true" ]; then
+            export "CARGO_TARGET_${UP}_RUSTFLAGS=-C target-feature=+crt-static"
           fi
-          if [ -n "${{ matrix.macos_target }}" ]; then
-            export MACOSX_DEPLOYMENT_TARGET="${{ matrix.macos_target }}"
-          fi
-          if [ "${{ matrix.cross }}" = "true" ]; then
-            cross build -p sigil-issuer -p sigil-agent --release --target "${{ matrix.target }}"
-          else
-            cargo build -p sigil-issuer -p sigil-agent --release --target "${{ matrix.target }}"
+
+          cargo build -p sigil-issuer -p sigil-agent --release --target "$TARGET"
+
+          if [ "${{ matrix.musl }}" = "true" ]; then
+            file "target/${TARGET}/release/sigil-agent" | grep -q "static" \
+              || { echo "::error::sigil-agent is not statically linked"; exit 1; }
+            file "target/${TARGET}/release/sigil-issuer" | grep -q "static" \
+              || { echo "::error::sigil-issuer is not statically linked"; exit 1; }
           fi
 
       - name: Package

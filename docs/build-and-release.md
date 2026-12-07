@@ -85,14 +85,18 @@ SIGIL_CORE_SM3="$CORE_SM3" cargo build -p sigil-agent --release
 
 ### 2.4 交叉编译（本地）
 
-本地交叉编译 Linux musl/arm 目标需要 Docker 与 `cross`：
+CI 不再使用 `cross`/Docker：它使用 **Rust 自带的自包含 musl + `rust-lld`**，四个 Linux 目标均可直接 `cargo build`。关键设置见 `release.yml` 的 Build 步骤：
 
 ```bash
-cargo install cross
-cross build -p sigil-issuer -p sigil-agent --release --target aarch64-unknown-linux-musl
-cross build -p sigil-issuer -p sigil-agent --release --target armv7-unknown-linux-musleabihf
-cross build -p sigil-issuer -p sigil-agent --release --target i686-unknown-linux-musl
+HOST=$(rustc -vV | sed -n 's/^host: //p')
+RUST_LLD="$(rustc --print sysroot)/lib/rustlib/${HOST}/bin/rust-lld"
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER="$RUST_LLD" \
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C link-self-contained=yes" \
+  cargo build -p sigil-issuer -p sigil-agent --release --target aarch64-unknown-linux-musl
 ```
+
+- `x86_64-unknown-linux-musl` 额外加 `-C relocation-model=static`，避免产物是 `static-pie`，兼容 CentOS 7 的旧内核。
+- 本机（Windows/macOS）交叉编译 Linux 目标时，亦可用 `cross`（需要 Docker）；CI 不依赖它。
 
 Windows 32/64 位在本机（Windows）构建：
 
