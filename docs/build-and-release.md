@@ -10,9 +10,11 @@
 | Linux armv7 | 同上 | `armv7-unknown-linux-musleabihf` | `tar.gz` |
 | Windows x64 | Windows 10+ | `x86_64-pc-windows-msvc` | `zip` |
 | Windows x86 (32 位) | Windows 10+ | `i686-pc-windows-msvc` | `zip` |
-| macOS Intel | 10.13+ | `x86_64-apple-darwin` | `tar.gz` |
-| macOS Apple Silicon | 11.0+ | `aarch64-apple-darwin` | `tar.gz` |
+| macOS Intel | 10.13+ | `x86_64-apple-darwin` | `tar.gz`（可选） |
+| macOS Apple Silicon | 11.0+ | `aarch64-apple-darwin` | `tar.gz`（可选） |
 | 任意宿主 | — | `wasm32-unknown-unknown` | `sigil_core.wasm` |
+
+> macOS 产物在 Release 中**默认不构建**，因为部分 GitHub 账号没有 macOS Actions 分钟，macOS 任务会在启动约 1 秒后被 GitHub 取消。代码与目标仍受支持：可在 Mac 上本地构建，或手动触发 Release 并勾选 `build_macos`（需要可用的 macOS runner 额度）。
 
 ### 为什么 Linux 使用 musl
 
@@ -100,7 +102,7 @@ RUSTFLAGS="-C target-feature=+crt-static" \
   cargo build -p sigil-issuer -p sigil-agent --release --target i686-pc-windows-msvc
 ```
 
-macOS 需在 macOS 上构建，或在 GitHub Actions 的 macOS runner 上构建。
+macOS 需在 macOS 上构建，或在 GitHub Actions 的 macOS runner 上构建。Release 工作流中 macOS 是可选任务：tag 触发时跳过，手动触发时勾选 `build_macos` 才运行。
 
 ## 3. GitHub Actions
 
@@ -139,6 +141,7 @@ git push origin v1.0.0
 | `version` | 必填，格式 `v1.2.3`，将作为 tag 与 Release 标题 |
 | `prerelease` | 是否标记为预发布 |
 | `allow_dev_key` | 允许在没有配置受信公钥时使用开发密钥构建（仅用于内部演示） |
+| `build_macos` | 同时构建 macOS 产物（需要可用的 macOS Actions 分钟；默认关闭） |
 
 手动触发时，工作流会以当前分支的最新提交创建 tag 与 Release。
 
@@ -150,15 +153,18 @@ prepare (ubuntu)
   ├─ 计算 SM3
   └─ 上传 wasm 产物 + 输出 core_sm3 / tag
 
-build (matrix)
+build (Linux x64/x86/arm64/armv7 + Windows x64/x86)
   ├─ 下载 wasm
   ├─ 用 SIGIL_CORE_SM3 构建 issuer + agent
   ├─ 打包 tar.gz / zip
   ├─ 生成包内 SHA256SUMS
   └─ 上传
 
+build-macos (可选，仅当 build_macos=true)
+  └─ 同样的构建/打包流程；失败或取消不阻塞发布
+
 release
-  ├─ 汇总所有包
+  ├─ 汇总所有已上传的包（有 macOS 时一并包含）
   ├─ 生成全局 SHA256SUMS
   └─ 创建 GitHub Release 并附加文件
 ```

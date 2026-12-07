@@ -24,7 +24,7 @@ Core 的输出可被 Rust、Go、C/C++ 等宿主加载；Agent 是官方参考�
 | --- | --- |
 | Linux x86_64 / x86 / arm64 / armv7 | musl 静态链接，覆盖 Ubuntu 18.04+、CentOS 7+ |
 | Windows x64 / x86 | MSVC，静态 CRT，Windows 10+ |
-| macOS Intel / Apple Silicon | 10.13+ / 11.0+ |
+| macOS Intel / Apple Silicon | 10.13+ / 11.0+（Release 中可选，见下） |
 | Wasm 宿主 | `wasm32-unknown-unknown` |
 
 ## 快速开始
@@ -88,7 +88,7 @@ Windows 下把 `./target/release/sigil-agent` 换成 `target\release\sigil-agent
 - 也可在 Actions 页面手动触发 `Release` 工作流。
 - 生产发布需配置仓库变量 `SIGIL_TRUSTED_PUBKEYS`，否则 `prepare` 任务会失败（仅手动勾选 `allow_dev_key` 可绕过演示）。
 
-产物包含各平台 `sigil-agent` / `sigil-issuer`、`sigil_core.wasm`、示例配置、文档与 `SHA256SUMS`。
+产物包含 Linux（x64/x86/arm64/armv7）、Windows（x64/x86）的 `sigil-agent` / `sigil-issuer`、`sigil_core.wasm`、示例配置、文档与 `SHA256SUMS`。macOS 产物默认不构建（部分账号没有 macOS Actions 分钟），手动触发 Release 时勾选 `build_macos` 可一并构建。
 
 ## 开发
 

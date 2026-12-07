@@ -44,6 +44,7 @@
 - [ ] 在 CI 中对 musl 静态产物做 `ldd`/`file` 校验，并增加真实 CentOS 7 / Ubuntu 18.04 容器冒烟
 - [ ] armv7 实机或 QEMU 冒烟
 - [ ] Windows 10 32 位实机冒烟
+- [ ] macOS runner 额度/可用性确认；目前 macOS 为 Release 的可选任务（`build_macos=true`）
 - [ ] 明确 glibc 动态链接版本的可行性（若客户坚持不用 musl）
 
 ## 3. 中期（v2.0）

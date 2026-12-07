@@ -19,6 +19,11 @@ on:
         required: false
         default: false
         type: boolean
+      build_macos:
+        description: "Also build macOS packages (requires macOS Actions minutes)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -133,18 +138,6 @@ jobs:
             archive: zip
             crt: true
             macos_target: ""
-          - target: x86_64-apple-darwin
-            os: macos-14
-            cross: false
-            archive: tar.gz
-            crt: false
-            macos_target: "10.13"
-          - target: aarch64-apple-darwin
-            os: macos-14
-            cross: false
-            archive: tar.gz
-            crt: false
-            macos_target: "11.0"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -234,9 +227,85 @@ jobs:
             dist/*.zip
           if-no-files-found: error
 
+  build-macos:
+    name: Build macOS (${{ matrix.target }})
+    # Some accounts have no macOS Actions minutes; those jobs are cancelled by
+    # GitHub within a second. Keep macOS opt-in so it never blocks a release.
+    if: ${{ inputs.build_macos == true }}
+    needs: prepare
+    runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-apple-darwin
+            deployment: "10.13"
+          - target: aarch64-apple-darwin
+            deployment: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Download core wasm
+        uses: actions/download-artifact@v4
+        with:
+          name: sigil-core-wasm
+          path: dist/wasm
+
+      - name: Build
+        shell: bash
+        env:
+          SIGIL_CORE_SM3: ${{ needs.prepare.outputs.core_sm3 }}
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.deployment }}
+        run: cargo build -p sigil-issuer -p sigil-agent --release --target "${{ matrix.target }}"
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          TARGET="${{ matrix.target }}"
+          VERSION="${{ needs.prepare.outputs.version }}"
+          NAME="sigil-v${VERSION}-${TARGET}"
+          PKG="dist/${NAME}"
+          RELEASE="target/${TARGET}/release"
+          mkdir -p "$PKG"
+
+          cp "$RELEASE/sigil-agent" "$PKG/"
+          cp "$RELEASE/sigil-issuer" "$PKG/"
+          cp dist/wasm/sigil_core.wasm "$PKG/"
+          cp README.md "$PKG/"
+          mkdir -p "$PKG/examples/keys"
+          cp examples/*.json "$PKG/examples/"
+          cp examples/keys/README.md "$PKG/examples/keys/"
+          cp -r include "$PKG/"
+          cp -r docs "$PKG/"
+
+          (
+            cd "$PKG"
+            shasum -a 256 sigil-agent sigil-issuer sigil_core.wasm README.md > SHA256SUMS
+          )
+
+          tar -czf "dist/${NAME}.tar.gz" -C dist "$NAME"
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
   release:
     name: Create GitHub Release
-    needs: [prepare, build]
+    needs: [prepare, build, build-macos]
+    # Publish Linux/Windows/wasm even when the optional macOS build is skipped
+    # or cancelled. Only a prepare/build failure blocks the release.
+    if: ${{ always() && needs.prepare.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Download packages
