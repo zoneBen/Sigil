@@ -1,0 +1,24 @@
+[package]
+name = "sigil-issuer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "sigil_issuer"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sigil-issuer"
+path = "src/main.rs"
+
+[dependencies]
+sigil-format = { path = "../sigil-format" }
+sigil-crypto = { path = "../sigil-crypto", features = ["keygen"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+hex.workspace = true
+clap.workspace = true
+zeroize.workspace = true

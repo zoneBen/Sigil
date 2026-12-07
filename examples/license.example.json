@@ -1,0 +1,29 @@
+{
+  "fmt": 1,
+  "license_id": "DEMO-2026-0001",
+  "product": "sigil-demo",
+  "modules": ["core", "report", "ai_module", "data_export"],
+  "quotas": {
+    "global": {
+      "total": 100000,
+      "daily": 500,
+      "weekly": 3000,
+      "monthly": 10000
+    },
+    "modules": {
+      "ai_module": { "daily": 100 },
+      "data_export": { "monthly": 500 }
+    }
+  },
+  "machine": {
+    "mode": "none"
+  },
+  "limits": {
+    "max_resets": 3,
+    "max_clock_skew_secs": 300
+  },
+  "metadata": {
+    "customer": "示例客户",
+    "note": "开发示例；生产环境请使用自己的密钥与策略重新签发"
+  }
+}

@@ -1,0 +1,25 @@
+/target
+/dist
+
+# Runtime artifacts
+*.sigil
+sigil.state
+*.anchor
+device.secret
+*.state.lock
+*.secret.lock
+*.state.bak
+*.anchor.bak
+*.tmp.*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+
+# Production keys must never be committed. The examples/keys pair below is a
+# public GM/T test key used only for demos and tests.
+*.key
+!examples/keys/dev-issuer.key
+*.pub
+!examples/keys/dev-issuer.pub

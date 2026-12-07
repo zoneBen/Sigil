@@ -1,0 +1,21 @@
+[package]
+name = "sigil-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Sigil license verification core (wasm32-unknown-unknown)"
+
+[lib]
+name = "sigil_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+sigil-format = { path = "../sigil-format" }
+sigil-crypto = { path = "../sigil-crypto" }
+serde.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+
+[build-dependencies]
+sm3 = "0.5"
+hex = "0.4"

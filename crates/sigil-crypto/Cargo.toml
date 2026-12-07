@@ -1,0 +1,23 @@
+[package]
+name = "sigil-crypto"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sm3.workspace = true
+sm2.workspace = true
+sm4-gcm.workspace = true
+hmac.workspace = true
+getrandom = { workspace = true, optional = true }
+
+[features]
+default = []
+keygen = ["dep:getrandom", "sm2/getrandom"]
+
+[dev-dependencies]
+hex.workspace = true
+sigil-format = { path = "../sigil-format" }

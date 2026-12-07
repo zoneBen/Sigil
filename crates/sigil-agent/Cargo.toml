@@ -1,0 +1,33 @@
+[package]
+name = "sigil-agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "sigil_agent"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sigil-agent"
+path = "src/main.rs"
+
+[dependencies]
+sigil-format = { path = "../sigil-format" }
+serde.workspace = true
+serde_json.workspace = true
+sm3.workspace = true
+hex.workspace = true
+clap.workspace = true
+wasmi.workspace = true
+sysinfo.workspace = true
+mac_address.workspace = true
+fs2.workspace = true
+getrandom.workspace = true
+zeroize.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+winreg.workspace = true
+
+[dev-dependencies]
+sigil-issuer = { path = "../sigil-issuer" }

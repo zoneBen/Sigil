@@ -1,0 +1,277 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release tag, e.g. v1.2.3"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark this release as a prerelease"
+        required: false
+        default: false
+        type: boolean
+      allow_dev_key:
+        description: "Allow building with the public dev key (demo only)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  prepare:
+    name: Prepare core wasm
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      core_sm3: ${{ steps.hash.outputs.sm3 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG='${{ inputs.version }}'
+          else
+            TAG="$GITHUB_REF_NAME"
+          fi
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$'; then
+            echo "::error::version must look like v1.2.3 (got '$TAG')"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Require a production issuer key
+        if: ${{ vars.SIGIL_TRUSTED_PUBKEYS == '' && inputs.allow_dev_key != true }}
+        shell: bash
+        run: |
+          echo "::error::SIGIL_TRUSTED_PUBKEYS is not configured. Set the repository variable, or run manually with allow_dev_key=true for a demo build."
+          exit 1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build sigil_core.wasm
+        env:
+          SIGIL_TRUSTED_PUBKEYS: ${{ vars.SIGIL_TRUSTED_PUBKEYS }}
+          SIGIL_ALLOW_DEV_KEY: ${{ inputs.allow_dev_key && '1' || '' }}
+        run: cargo build -p sigil-core --target wasm32-unknown-unknown --release
+
+      - name: Compute core SM3
+        id: hash
+        shell: bash
+        run: |
+          cargo build -p sigil-issuer --release
+          SM3=$(./target/release/sigil-issuer hash \
+            --file target/wasm32-unknown-unknown/release/sigil_core.wasm)
+          echo "sm3=$SM3" >> "$GITHUB_OUTPUT"
+          echo "core SM3: $SM3"
+
+      - name: Upload core wasm
+        uses: actions/upload-artifact@v4
+        with:
+          name: sigil-core-wasm
+          path: target/wasm32-unknown-unknown/release/sigil_core.wasm
+          if-no-files-found: error
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            cross: true
+            archive: tar.gz
+            crt: false
+            macos_target: ""
+          - target: i686-unknown-linux-musl
+            os: ubuntu-latest
+            cross: true
+            archive: tar.gz
+            crt: false
+            macos_target: ""
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-latest
+            cross: true
+            archive: tar.gz
+            crt: false
+            macos_target: ""
+          - target: armv7-unknown-linux-musleabihf
+            os: ubuntu-latest
+            cross: true
+            archive: tar.gz
+            crt: false
+            macos_target: ""
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            cross: false
+            archive: zip
+            crt: true
+            macos_target: ""
+          - target: i686-pc-windows-msvc
+            os: windows-latest
+            cross: false
+            archive: zip
+            crt: true
+            macos_target: ""
+          - target: x86_64-apple-darwin
+            os: macos-14
+            cross: false
+            archive: tar.gz
+            crt: false
+            macos_target: "10.13"
+          - target: aarch64-apple-darwin
+            os: macos-14
+            cross: false
+            archive: tar.gz
+            crt: false
+            macos_target: "11.0"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install cross
+        if: ${{ matrix.cross }}
+        uses: taiki-e/install-action@cross
+
+      - name: Download core wasm
+        uses: actions/download-artifact@v4
+        with:
+          name: sigil-core-wasm
+          path: dist/wasm
+
+      - name: Build
+        shell: bash
+        env:
+          SIGIL_CORE_SM3: ${{ needs.prepare.outputs.core_sm3 }}
+        run: |
+          if [ "${{ matrix.crt }}" = "true" ]; then
+            export RUSTFLAGS="-C target-feature=+crt-static"
+          fi
+          if [ -n "${{ matrix.macos_target }}" ]; then
+            export MACOSX_DEPLOYMENT_TARGET="${{ matrix.macos_target }}"
+          fi
+          if [ "${{ matrix.cross }}" = "true" ]; then
+            cross build -p sigil-issuer -p sigil-agent --release --target "${{ matrix.target }}"
+          else
+            cargo build -p sigil-issuer -p sigil-agent --release --target "${{ matrix.target }}"
+          fi
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          TARGET="${{ matrix.target }}"
+          VERSION="${{ needs.prepare.outputs.version }}"
+          NAME="sigil-v${VERSION}-${TARGET}"
+          PKG="dist/${NAME}"
+          RELEASE="target/${TARGET}/release"
+          mkdir -p "$PKG"
+
+          EXT=""
+          case "$TARGET" in
+            *windows*) EXT=".exe" ;;
+          esac
+
+          cp "$RELEASE/sigil-agent${EXT}" "$PKG/"
+          cp "$RELEASE/sigil-issuer${EXT}" "$PKG/"
+          cp dist/wasm/sigil_core.wasm "$PKG/"
+          cp README.md "$PKG/"
+          mkdir -p "$PKG/examples/keys"
+          cp examples/*.json "$PKG/examples/"
+          cp examples/keys/README.md "$PKG/examples/keys/"
+          cp -r include "$PKG/"
+          cp -r docs "$PKG/"
+
+          (
+            cd "$PKG"
+            if command -v sha256sum >/dev/null 2>&1; then
+              sha256sum "sigil-agent${EXT}" "sigil-issuer${EXT}" sigil_core.wasm README.md > SHA256SUMS
+            else
+              shasum -a 256 "sigil-agent${EXT}" "sigil-issuer${EXT}" sigil_core.wasm README.md > SHA256SUMS
+            fi
+          )
+
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            OUT="$PWD/dist/${NAME}.zip"
+            ( cd "$PKG" && 7z a -tzip "$OUT" . >/dev/null )
+          else
+            tar -czf "dist/${NAME}.tar.gz" -C dist "$NAME"
+          fi
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Create GitHub Release
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: pkg-*
+          path: dist
+          merge-multiple: true
+
+      - name: Download core wasm
+        uses: actions/download-artifact@v4
+        with:
+          name: sigil-core-wasm
+          path: dist/wasm
+
+      - name: Generate SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp dist/wasm/sigil_core.wasm dist/sigil_core.wasm
+          cd dist
+          sha256sum *.tar.gz *.zip sigil_core.wasm > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: Sigil ${{ needs.prepare.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          prerelease: ${{ inputs.prerelease || false }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/sigil_core.wasm
+            dist/SHA256SUMS

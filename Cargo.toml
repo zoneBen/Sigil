@@ -1,0 +1,42 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/sigil-format",
+    "crates/sigil-crypto",
+    "crates/sigil-core",
+    "crates/sigil-issuer",
+    "crates/sigil-agent",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+hex = "0.4"
+clap = { version = "4.6", features = ["derive"] }
+sm3 = "0.5"
+sm2 = { version = "0.14", default-features = false, features = ["arithmetic", "dsa", "alloc"] }
+sm4-gcm = "0.1"
+hmac = "0.13"
+wasmi = "2.0"
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
+mac_address = "1.2"
+fs2 = "0.4"
+getrandom = "0.3"
+winreg = "0.56"
+zeroize = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.release.package.sigil-core]
+opt-level = "s"
